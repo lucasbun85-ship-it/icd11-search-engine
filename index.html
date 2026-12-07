@@ -54,7 +54,45 @@
 
         .subtitle {
             color: #777;
-            margin-bottom: 30px;
+            margin-bottom: 25px;
+        }
+
+        /* WEBSITE INFORMATION PANELS */
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 28px;
+        }
+
+        .info-card {
+            background-color: white;
+            border: 1px solid #d9dee5;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+        }
+
+        .info-label {
+            font-size: 11px;
+            font-weight: bold;
+            color: #8492a0;
+            letter-spacing: 0.7px;
+            margin-bottom: 9px;
+        }
+
+        .info-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #163b5c;
+            overflow-wrap: anywhere;
+        }
+
+        .info-description {
+            font-size: 12px;
+            color: #777;
+            margin-top: 5px;
         }
 
         /* SEARCH BOX */
@@ -242,6 +280,18 @@
                 font-size: 24px;
             }
 
+            .info-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .info-card {
+                padding: 13px;
+            }
+
+            .info-value {
+                font-size: 17px;
+            }
+
             .result-card {
                 padding: 18px;
             }
@@ -279,6 +329,57 @@
             General Surgery Department
         </p>
 
+
+        <!-- DATE AND VISITOR STATISTICS -->
+
+        <div class="info-grid">
+
+            <div class="info-card">
+
+                <div class="info-label">CURRENT DATE</div>
+
+                <div class="info-value" id="currentDate">-</div>
+
+                <div class="info-description">Today's date</div>
+
+            </div>
+
+
+            <div class="info-card">
+
+                <div class="info-label">DAY</div>
+
+                <div class="info-value" id="currentDay">-</div>
+
+                <div class="info-description">Day of the week</div>
+
+            </div>
+
+
+            <div class="info-card">
+
+                <div class="info-label">TOTAL VISITS</div>
+
+                <div class="info-value" id="totalVisits">Loading...</div>
+
+                <div class="info-description">Since counter activation</div>
+
+            </div>
+
+
+            <div class="info-card">
+
+                <div class="info-label">TODAY'S VISITS</div>
+
+                <div class="info-value" id="todayVisits">Loading...</div>
+
+                <div class="info-description">Today's page visits</div>
+
+            </div>
+
+        </div>
+
+
         <!-- SEARCH BOX -->
 
         <input
@@ -289,9 +390,11 @@
             autocomplete="off"
         >
 
+
         <!-- SEARCH RESULTS -->
 
         <div id="searchResults"></div>
+
 
         <!-- DATABASE STATUS -->
 
@@ -311,7 +414,154 @@
 
     <script>
 
-        // GOOGLE SHEETS CSV LINK
+
+        // ==========================================
+        // CURRENT DATE AND DAY
+        // ==========================================
+
+        function updateDateDisplay() {
+
+            const now = new Date();
+
+            const dateOptions = {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            };
+
+            const dayOptions = {
+                weekday: "long"
+            };
+
+            document.getElementById("currentDate").textContent =
+                now.toLocaleDateString("en-GB", dateOptions);
+
+            document.getElementById("currentDay").textContent =
+                now.toLocaleDateString("en-GB", dayOptions);
+
+        }
+
+        updateDateDisplay();
+
+
+        // ==========================================
+        // VISITOR COUNTER
+        // ==========================================
+
+        // COUNTERAPI SETTINGS
+
+        const counterNamespace = "lucasbun85-ship-it.github.io";
+
+        const counterAction = "view";
+
+
+        // GET TODAY'S DATE FOR DAILY COUNTER KEY
+        // USE VISITOR'S LOCAL DATE
+
+        function getTodayKey() {
+
+            const now = new Date();
+
+            const year = now.getFullYear();
+
+            const month = String(now.getMonth() + 1).padStart(2, "0");
+
+            const day = String(now.getDate()).padStart(2, "0");
+
+            return "icd11-search-engine-" +
+                year + "-" + month + "-" + day;
+
+        }
+
+
+        // REQUEST COUNTER FROM COUNTERAPI
+
+        function requestCounter(counterKey, displayElement, increment) {
+
+            const url =
+                "https://counterapi.com/api/" +
+                encodeURIComponent(counterNamespace) + "/" +
+                encodeURIComponent(counterAction) + "/" +
+                encodeURIComponent(counterKey) +
+                (increment ? "" : "?readOnly=true");
+
+
+            const xhr = new XMLHttpRequest();
+
+            xhr.open("GET", url, true);
+
+            xhr.responseType = "json";
+
+            xhr.onload = function() {
+
+                if (xhr.status >= 200 && xhr.status < 300 &&
+                    xhr.response && typeof xhr.response.value !== "undefined") {
+
+                    displayElement.textContent =
+                        Number(xhr.response.value).toLocaleString("en-MY");
+
+                } else {
+
+                    displayElement.textContent = "Unavailable";
+
+                    console.warn("Visitor counter response error:", xhr.response);
+
+                }
+
+            };
+
+
+            xhr.onerror = function() {
+
+                displayElement.textContent = "Unavailable";
+
+                console.warn("Unable to connect to visitor counter.");
+
+            };
+
+
+            xhr.send();
+
+        }
+
+
+        // UPDATE BOTH VISITOR COUNTERS
+
+        function updateVisitorCounters() {
+
+            const totalDisplay = document.getElementById("totalVisits");
+
+            const todayDisplay = document.getElementById("todayVisits");
+
+
+            // TOTAL VISITS COUNTER
+
+            requestCounter(
+                "icd11-search-engine-total",
+                totalDisplay,
+                true
+            );
+
+
+            // TODAY'S VISITS COUNTER
+
+            requestCounter(
+                getTodayKey(),
+                todayDisplay,
+                true
+            );
+
+        }
+
+
+        // COUNT EACH PAGE LOAD
+
+        updateVisitorCounters();
+
+
+        // ==========================================
+        // GOOGLE SHEETS CSV CONNECTION
+        // ==========================================
 
         const csvURL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQD-FudhGaf_fbiLclRrYDN6u75gnxVNi_FmQyQxxiCAXxr80XJ00GUALuUfv9J-WC_W_Tmdnfk8r0g/pub?gid=1539495690&single=true&output=csv";
 
@@ -319,7 +569,9 @@
         // GET HTML ELEMENTS
 
         const searchInput = document.getElementById("searchInput");
+
         const searchResults = document.getElementById("searchResults");
+
         const dataStatus = document.getElementById("dataStatus");
 
 
@@ -333,6 +585,7 @@
         Papa.parse(csvURL, {
 
             download: true,
+
             skipEmptyLines: true,
 
             complete: function(results) {
@@ -340,18 +593,23 @@
                 // CHECK CSV ERRORS
 
                 if (results.errors.length > 0) {
+
                     console.warn("CSV parsing warnings:", results.errors);
+
                 }
+
 
                 // GET ALL ROWS
 
                 const rows = results.data;
+
 
                 // REMOVE FIRST TWO ROWS
                 // ROW 1 = DEPARTMENT TITLE
                 // ROW 2 = COLUMN HEADINGS
 
                 const records = rows.slice(2);
+
 
                 // FILTER VALID RECORDS
 
@@ -360,17 +618,23 @@
                     row[2] && row[2].trim()
                 );
 
+
                 // SAVE RECORDS
 
                 window.icdRecords = validRecords.map(row => ({
 
                     bil: row[0] || "",
+
                     diagnosis: row[1] || "",
+
                     code: row[2] || "",
+
                     codingNote: row[3] || "",
+
                     remark: row[4] || ""
 
                 }));
+
 
                 // DISPLAY CONNECTION STATUS
 
@@ -379,13 +643,17 @@
                     window.icdRecords.length +
                     " diagnosis records loaded.";
 
+
                 // RUN SEARCH IF USER ALREADY TYPED
 
                 if (searchInput.value.trim() !== "") {
+
                     performSearch();
+
                 }
 
             },
+
 
             error: function(error) {
 
@@ -399,7 +667,9 @@
         });
 
 
+        // ==========================================
         // SEARCH FUNCTION
+        // ==========================================
 
         function performSearch() {
 
@@ -411,6 +681,7 @@
             if (keyword === "") {
 
                 searchResults.innerHTML = "";
+
                 return;
 
             }
@@ -428,20 +699,33 @@
             }
 
 
+            // SPLIT SEARCH INTO INDIVIDUAL KEYWORDS
+
+            const keywords = keyword.split(/\s+/).filter(word => word !== "");
+
+
             // SEARCH ALL FOUR FIELDS
+            // KEYWORDS CAN APPEAR IN ANY ORDER
 
             const filteredRecords = window.icdRecords.filter(record => {
 
-                return (
+                const searchableText = (
 
-                    record.diagnosis.toLowerCase().includes(keyword) ||
+                    record.diagnosis + " " +
 
-                    record.code.toLowerCase().includes(keyword) ||
+                    record.code + " " +
 
-                    record.codingNote.toLowerCase().includes(keyword) ||
+                    record.codingNote + " " +
 
-                    record.remark.toLowerCase().includes(keyword)
+                    record.remark
 
+                ).toLowerCase();
+
+
+                // ALL SEARCH KEYWORDS MUST BE PRESENT
+
+                return keywords.every(word =>
+                    searchableText.includes(word)
                 );
 
             });
@@ -553,7 +837,6 @@
                 const noteGroups = record.codingNote.trim()
 
                     ? record.codingNote.split(/\r?\n\s*\r?\n/)
-
                         .filter(group => group.trim() !== "")
 
                     : ["-"];
